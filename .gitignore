@@ -1,0 +1,5 @@
+node_modules/
+dist/
+
+# Generated files (optional - you may want to commit these)
+# src/generated/
