@@ -27,7 +27,6 @@ export function registerRelationshipsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -49,11 +48,13 @@ export function registerRelationshipsCommands(program: Command): void {
         if (options['expect_target_tip']) body['expect_target_tip'] = String(options['expect_target_tip']);
 
         const { data, error } = await client.api.POST('/relationships' as const, {
-          body,
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -80,7 +81,6 @@ export function registerRelationshipsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -102,11 +102,13 @@ export function registerRelationshipsCommands(program: Command): void {
         if (options['expect_target_tip']) body['expect_target_tip'] = String(options['expect_target_tip']);
 
         const { data, error } = await client.api.DELETE('/relationships' as const, {
-          body,
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

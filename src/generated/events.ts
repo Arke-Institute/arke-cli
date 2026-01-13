@@ -12,24 +12,28 @@ export function registerEventsCommands(program: Command): void {
 
   group
     .command('list')
-    .description('List events')
-    .option('--limit <integer>', 'Maximum events to return (1-100, default 50)')
-    .option('--cursor <string>', 'Event CID to continue from (for pagination)')
+    .description('List entity change events')
+    .option('--cursor <integer>', 'Return events older than this id (from previous response cursor)')
+    .option('--limit <integer>', 'Maximum number of events to return (default: 100, max: 1000)')
+    .option('--network <string>', 'Network to query (default: main) (main|test)')
     .option('--json', 'Output as JSON')
     .action(async (options: Record<string, string | boolean | undefined>) => {
       try {
         const client = await getClient();
 
         const query: Record<string, string | undefined> = {};
-        if (options['limit']) query['limit'] = String(options['limit']);
         if (options['cursor']) query['cursor'] = String(options['cursor']);
+        if (options['limit']) query['limit'] = String(options['limit']);
+        if (options['network']) query['network'] = String(options['network']);
 
         const { data, error } = await client.api.GET('/events' as const, {
-          params: { query },
+          params: { query: query as any },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

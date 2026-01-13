@@ -5,7 +5,6 @@
 import Conf from 'conf';
 
 interface ConfigSchema {
-  gatewayUrl: string;
   homeUrl: string;
   apiUrl: string;
   supabaseUrl: string;
@@ -16,7 +15,6 @@ const store = new Conf<ConfigSchema>({
   projectName: 'arke',
   configName: 'config',
   defaults: {
-    gatewayUrl: 'https://gateway.arke.institute',
     homeUrl: 'https://home.arke.institute',
     apiUrl: 'https://arke-v1.arke.institute',
     supabaseUrl: 'https://adenrseebkdtpipwhdgj.supabase.co',

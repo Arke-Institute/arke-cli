@@ -25,11 +25,13 @@ export function registerVersionsCommands(program: Command): void {
         if (options['from']) query['from'] = String(options['from']);
 
         const { data, error } = await client.api.GET('/versions/{id}' as const, {
-          params: { path: { id }, query },
+          params: { path: { id }, query: query as any },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -47,13 +49,41 @@ export function registerVersionsCommands(program: Command): void {
       try {
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/versions/manifest/{cid}' as const, {
-          params: { path: { cid }, query },
+          params: { path: { cid } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+
+        output.result(data, !!options.json);
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  group
+    .command('get-attestation <id> <ver>')
+    .description('Get version attestation')
+    .option('--json', 'Output as JSON')
+    .action(async (id, ver, options: Record<string, string | boolean | undefined>) => {
+      try {
+        const client = await getClient();
+
+
+        const { data, error } = await client.api.GET('/versions/{id}/{ver}/attestation' as const, {
+          params: { path: { id, ver } },
+        });
+
+        if (error) {
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

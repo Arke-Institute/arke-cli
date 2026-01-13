@@ -344,20 +344,24 @@ function generateCommandCode(cmd: GeneratedCommand): string {
   // Build params
   lines.push(generateParamsCode(cmd, indent + '      '));
 
-  // Make API call
+  // Make API call - cast query and body to any since CLI input is validated at runtime by the API
   lines.push(`${indent}      const { data, error } = await client.api.${cmd.method}('${cmd.path}' as const, {`);
-  if (cmd.pathParams.length > 0) {
-    lines.push(`${indent}        params: { path: { ${cmd.pathParams.map(p => p.name).join(', ')} }, query },`);
+  if (cmd.pathParams.length > 0 && cmd.queryParams.length > 0) {
+    lines.push(`${indent}        params: { path: { ${cmd.pathParams.map(p => p.name).join(', ')} }, query: query as any },`);
+  } else if (cmd.pathParams.length > 0) {
+    lines.push(`${indent}        params: { path: { ${cmd.pathParams.map(p => p.name).join(', ')} } },`);
   } else if (cmd.queryParams.length > 0) {
-    lines.push(`${indent}        params: { query },`);
+    lines.push(`${indent}        params: { query: query as any },`);
   }
   if (cmd.hasRequestBody) {
-    lines.push(`${indent}        body,`);
+    lines.push(`${indent}        body: body as any,`);
   }
   lines.push(`${indent}      });`);
   lines.push(``);
   lines.push(`${indent}      if (error) {`);
-  lines.push(`${indent}        throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');`);
+  lines.push(`${indent}        const errObj = error as { error?: unknown; message?: string };`);
+  lines.push(`${indent}        const errMsg = errObj.error ?? errObj.message ?? error;`);
+  lines.push(`${indent}        throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));`);
   lines.push(`${indent}      }`);
   lines.push(``);
   lines.push(`${indent}      output.result(data, !!options.json);`);
@@ -386,7 +390,7 @@ function generateActionParams(cmd: GeneratedCommand): string {
 function generateParamsCode(cmd: GeneratedCommand, indent: string): string {
   const lines: string[] = [];
 
-  // Build query params
+  // Build query params (only if there are query params for this endpoint)
   if (cmd.queryParams.length > 0) {
     lines.push(`${indent}const query: Record<string, string | undefined> = {};`);
     for (const param of cmd.queryParams) {
@@ -394,8 +398,6 @@ function generateParamsCode(cmd: GeneratedCommand, indent: string): string {
       lines.push(`${indent}if (options['${optName}']) query['${param.name}'] = String(options['${optName}']);`);
     }
     lines.push(``);
-  } else {
-    lines.push(`${indent}const query = {};`);
   }
 
   // Build request body
@@ -414,7 +416,7 @@ function generateParamsCode(cmd: GeneratedCommand, indent: string): string {
     lines.push(`${indent}// Override with individual field options`);
     for (const field of cmd.requestBodyFields) {
       const optName = toCamelCase(toKebabCase(field.name));
-      if (field.type === 'object') {
+      if (field.type === 'object' || field.type === 'array') {
         lines.push(`${indent}if (options['${optName}']) {`);
         lines.push(`${indent}  try { body['${field.name}'] = JSON.parse(String(options['${optName}'])); } catch { /* ignore */ }`);
         lines.push(`${indent}}`);

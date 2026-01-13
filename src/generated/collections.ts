@@ -28,7 +28,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -52,14 +51,18 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['properties']) {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
-        if (options['relationships']) body['relationships'] = String(options['relationships']);
+        if (options['relationships']) {
+          try { body['relationships'] = JSON.parse(String(options['relationships'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.POST('/collections' as const, {
-          body,
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -77,13 +80,15 @@ export function registerCollectionsCommands(program: Command): void {
       try {
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/collections/{id}' as const, {
-          params: { path: { id }, query },
+          params: { path: { id } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -112,7 +117,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -131,19 +135,25 @@ export function registerCollectionsCommands(program: Command): void {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
         if (options['properties_remove']) body['properties_remove'] = String(options['properties_remove']);
-        if (options['relationships_add']) body['relationships_add'] = String(options['relationships_add']);
-        if (options['relationships_remove']) body['relationships_remove'] = String(options['relationships_remove']);
+        if (options['relationships_add']) {
+          try { body['relationships_add'] = JSON.parse(String(options['relationships_add'])); } catch { /* ignore */ }
+        }
+        if (options['relationships_remove']) {
+          try { body['relationships_remove'] = JSON.parse(String(options['relationships_remove'])); } catch { /* ignore */ }
+        }
         if (options['label']) body['label'] = String(options['label']);
         if (options['description']) body['description'] = String(options['description']);
         if (options['display_image_url']) body['display_image_url'] = String(options['display_image_url']);
 
         const { data, error } = await client.api.PUT('/collections/{id}' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -165,7 +175,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -179,15 +188,19 @@ export function registerCollectionsCommands(program: Command): void {
 
         // Override with individual field options
         if (options['role']) body['role'] = String(options['role']);
-        if (options['actions']) body['actions'] = String(options['actions']);
+        if (options['actions']) {
+          try { body['actions'] = JSON.parse(String(options['actions'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.POST('/collections/{id}/roles' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -208,7 +221,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -221,15 +233,19 @@ export function registerCollectionsCommands(program: Command): void {
         }
 
         // Override with individual field options
-        if (options['actions']) body['actions'] = String(options['actions']);
+        if (options['actions']) {
+          try { body['actions'] = JSON.parse(String(options['actions'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.PUT('/collections/{id}/roles/{role}' as const, {
-          params: { path: { id, role }, query },
-          body,
+          params: { path: { id, role } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -248,13 +264,15 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.DELETE('/collections/{id}/roles/{role}' as const, {
-          params: { path: { id, role }, query },
+          params: { path: { id, role } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -277,11 +295,13 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['include_expired']) query['include_expired'] = String(options['include_expired']);
 
         const { data, error } = await client.api.GET('/collections/{id}/members' as const, {
-          params: { path: { id }, query },
+          params: { path: { id }, query: query as any },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -304,7 +324,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -322,12 +341,14 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['expires_in']) body['expires_in'] = Number(options['expires_in']);
 
         const { data, error } = await client.api.POST('/collections/{id}/members' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -351,11 +372,13 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['role']) query['role'] = String(options['role']);
 
         const { data, error } = await client.api.DELETE('/collections/{id}/members/{userId}' as const, {
-          params: { path: { id, userId }, query },
+          params: { path: { id, userId }, query: query as any },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -377,7 +400,6 @@ export function registerCollectionsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -394,12 +416,47 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['entity_id']) body['entity_id'] = String(options['entity_id']);
 
         const { data, error } = await client.api.PUT('/collections/{id}/root' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+
+        output.result(data, !!options.json);
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  group
+    .command('get-entities <id>')
+    .description('List entities in a collection')
+    .option('--type <string>', '')
+    .option('--limit <integer>', '')
+    .option('--offset <integer>', '')
+    .option('--json', 'Output as JSON')
+    .action(async (id, options: Record<string, string | boolean | undefined>) => {
+      try {
+        const client = await getClient();
+
+        const query: Record<string, string | undefined> = {};
+        if (options['type']) query['type'] = String(options['type']);
+        if (options['limit']) query['limit'] = String(options['limit']);
+        if (options['offset']) query['offset'] = String(options['offset']);
+
+        const { data, error } = await client.api.GET('/collections/{id}/entities' as const, {
+          params: { path: { id }, query: query as any },
+        });
+
+        if (error) {
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

@@ -32,8 +32,8 @@ export class APIError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const gatewayUrl = config.get('gatewayUrl');
-  const url = `${gatewayUrl}${path}`;
+  const apiUrl = config.get('apiUrl');
+  const url = `${apiUrl}${path}`;
 
   const response = await fetch(url, {
     ...options,

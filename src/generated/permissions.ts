@@ -18,12 +18,14 @@ export function registerPermissionsCommands(program: Command): void {
       try {
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/permissions' as const, {
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

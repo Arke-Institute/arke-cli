@@ -19,12 +19,14 @@ export function registerAuthCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.POST('/auth/register' as const, {
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

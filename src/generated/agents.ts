@@ -30,7 +30,6 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -47,10 +46,14 @@ export function registerAgentsCommands(program: Command): void {
         if (options['id']) body['id'] = String(options['id']);
         if (options['label']) body['label'] = String(options['label']);
         if (options['endpoint']) body['endpoint'] = String(options['endpoint']);
-        if (options['actions_required']) body['actions_required'] = String(options['actions_required']);
+        if (options['actions_required']) {
+          try { body['actions_required'] = JSON.parse(String(options['actions_required'])); } catch { /* ignore */ }
+        }
         if (options['collection']) body['collection'] = String(options['collection']);
         if (options['description']) body['description'] = String(options['description']);
-        if (options['uses_agents']) body['uses_agents'] = String(options['uses_agents']);
+        if (options['uses_agents']) {
+          try { body['uses_agents'] = JSON.parse(String(options['uses_agents'])); } catch { /* ignore */ }
+        }
         if (options['input_schema']) {
           try { body['input_schema'] = JSON.parse(String(options['input_schema'])); } catch { /* ignore */ }
         }
@@ -60,14 +63,18 @@ export function registerAgentsCommands(program: Command): void {
         if (options['properties']) {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
-        if (options['relationships']) body['relationships'] = String(options['relationships']);
+        if (options['relationships']) {
+          try { body['relationships'] = JSON.parse(String(options['relationships'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.POST('/agents' as const, {
-          body,
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -85,13 +92,15 @@ export function registerAgentsCommands(program: Command): void {
       try {
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/agents/{id}' as const, {
-          params: { path: { id }, query },
+          params: { path: { id } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -121,7 +130,6 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -140,14 +148,22 @@ export function registerAgentsCommands(program: Command): void {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
         if (options['properties_remove']) body['properties_remove'] = String(options['properties_remove']);
-        if (options['relationships_add']) body['relationships_add'] = String(options['relationships_add']);
-        if (options['relationships_remove']) body['relationships_remove'] = String(options['relationships_remove']);
+        if (options['relationships_add']) {
+          try { body['relationships_add'] = JSON.parse(String(options['relationships_add'])); } catch { /* ignore */ }
+        }
+        if (options['relationships_remove']) {
+          try { body['relationships_remove'] = JSON.parse(String(options['relationships_remove'])); } catch { /* ignore */ }
+        }
         if (options['label']) body['label'] = String(options['label']);
         if (options['description']) body['description'] = String(options['description']);
         if (options['endpoint']) body['endpoint'] = String(options['endpoint']);
-        if (options['actions_required']) body['actions_required'] = String(options['actions_required']);
+        if (options['actions_required']) {
+          try { body['actions_required'] = JSON.parse(String(options['actions_required'])); } catch { /* ignore */ }
+        }
         if (options['status']) body['status'] = String(options['status']);
-        if (options['uses_agents']) body['uses_agents'] = String(options['uses_agents']);
+        if (options['uses_agents']) {
+          try { body['uses_agents'] = JSON.parse(String(options['uses_agents'])); } catch { /* ignore */ }
+        }
         if (options['input_schema']) {
           try { body['input_schema'] = JSON.parse(String(options['input_schema'])); } catch { /* ignore */ }
         }
@@ -156,12 +172,14 @@ export function registerAgentsCommands(program: Command): void {
         }
 
         const { data, error } = await client.api.PUT('/agents/{id}' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -176,6 +194,7 @@ export function registerAgentsCommands(program: Command): void {
     .description('Invoke an agent')
     .option('--data <json>', 'Request body as JSON')
     .option('--target <string>', 'Target collection ID to operate on (required)')
+    .option('--job_collection <string>', 'Job collection where agent should write logs. If not provided, creates new root collection.')
     .option('--input <object>', 'Input data for the agent (validated against agent input_schema)')
     .option('--expires_in <integer>', 'Permission duration in seconds (60-86400, default: 3600)')
     .option('--confirm <boolean>', 'false = preview grants, true = execute agent')
@@ -185,7 +204,6 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -199,6 +217,7 @@ export function registerAgentsCommands(program: Command): void {
 
         // Override with individual field options
         if (options['target']) body['target'] = String(options['target']);
+        if (options['job_collection']) body['job_collection'] = String(options['job_collection']);
         if (options['input']) {
           try { body['input'] = JSON.parse(String(options['input'])); } catch { /* ignore */ }
         }
@@ -206,12 +225,14 @@ export function registerAgentsCommands(program: Command): void {
         if (options['confirm'] !== undefined) body['confirm'] = options['confirm'] === 'true' || options['confirm'] === true;
 
         const { data, error } = await client.api.POST('/agents/{id}/invoke' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -233,7 +254,6 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -250,12 +270,14 @@ export function registerAgentsCommands(program: Command): void {
         if (options['expires_in_days']) body['expires_in_days'] = Number(options['expires_in_days']);
 
         const { data, error } = await client.api.POST('/agents/{id}/keys' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -274,13 +296,15 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/agents/{id}/keys' as const, {
-          params: { path: { id }, query },
+          params: { path: { id } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -299,13 +323,15 @@ export function registerAgentsCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.DELETE('/agents/{id}/keys/{prefix}' as const, {
-          params: { path: { id, prefix }, query },
+          params: { path: { id, prefix } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);

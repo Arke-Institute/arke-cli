@@ -29,7 +29,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -52,16 +51,20 @@ export function registerFoldersCommands(program: Command): void {
         if (options['properties']) {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
-        if (options['relationships']) body['relationships'] = String(options['relationships']);
+        if (options['relationships']) {
+          try { body['relationships'] = JSON.parse(String(options['relationships'])); } catch { /* ignore */ }
+        }
         if (options['collection']) body['collection'] = String(options['collection']);
         if (options['parent']) body['parent'] = String(options['parent']);
 
         const { data, error } = await client.api.POST('/folders' as const, {
-          body,
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -79,13 +82,15 @@ export function registerFoldersCommands(program: Command): void {
       try {
         const client = await getClient();
 
-        const query = {};
+
         const { data, error } = await client.api.GET('/folders/{id}' as const, {
-          params: { path: { id }, query },
+          params: { path: { id } },
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -115,7 +120,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -134,8 +138,12 @@ export function registerFoldersCommands(program: Command): void {
           try { body['properties'] = JSON.parse(String(options['properties'])); } catch { /* ignore */ }
         }
         if (options['properties_remove']) body['properties_remove'] = String(options['properties_remove']);
-        if (options['relationships_add']) body['relationships_add'] = String(options['relationships_add']);
-        if (options['relationships_remove']) body['relationships_remove'] = String(options['relationships_remove']);
+        if (options['relationships_add']) {
+          try { body['relationships_add'] = JSON.parse(String(options['relationships_add'])); } catch { /* ignore */ }
+        }
+        if (options['relationships_remove']) {
+          try { body['relationships_remove'] = JSON.parse(String(options['relationships_remove'])); } catch { /* ignore */ }
+        }
         if (options['label']) body['label'] = String(options['label']);
         if (options['description']) body['description'] = String(options['description']);
         if (options['rich_description']) body['rich_description'] = String(options['rich_description']);
@@ -144,12 +152,14 @@ export function registerFoldersCommands(program: Command): void {
         }
 
         const { data, error } = await client.api.PUT('/folders/{id}' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -173,7 +183,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -192,12 +201,14 @@ export function registerFoldersCommands(program: Command): void {
         if (options['expect_child_tip']) body['expect_child_tip'] = String(options['expect_child_tip']);
 
         const { data, error } = await client.api.POST('/folders/{id}/children' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -220,7 +231,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -238,12 +248,14 @@ export function registerFoldersCommands(program: Command): void {
         if (options['expect_child_tip']) body['expect_child_tip'] = String(options['expect_child_tip']);
 
         const { data, error } = await client.api.DELETE('/folders/{id}/children/{childId}' as const, {
-          params: { path: { id, childId }, query },
-          body,
+          params: { path: { id, childId } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -266,7 +278,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -281,15 +292,19 @@ export function registerFoldersCommands(program: Command): void {
         // Override with individual field options
         if (options['expect_tip']) body['expect_tip'] = String(options['expect_tip']);
         if (options['note']) body['note'] = String(options['note']);
-        if (options['children']) body['children'] = String(options['children']);
+        if (options['children']) {
+          try { body['children'] = JSON.parse(String(options['children'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.POST('/folders/{id}/children/bulk' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -313,7 +328,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -332,12 +346,14 @@ export function registerFoldersCommands(program: Command): void {
         if (options['expect_parent_tip']) body['expect_parent_tip'] = String(options['expect_parent_tip']);
 
         const { data, error } = await client.api.POST('/folders/{id}/parents' as const, {
-          params: { path: { id }, query },
-          body,
+          params: { path: { id } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
@@ -360,7 +376,6 @@ export function registerFoldersCommands(program: Command): void {
         await requireAuth();
         const client = await getClient();
 
-        const query = {};
         let body: Record<string, unknown> = {};
 
         // Parse --data if provided
@@ -378,12 +393,14 @@ export function registerFoldersCommands(program: Command): void {
         if (options['expect_parent_tip']) body['expect_parent_tip'] = String(options['expect_parent_tip']);
 
         const { data, error } = await client.api.DELETE('/folders/{id}/parents/{parentId}' as const, {
-          params: { path: { id, parentId }, query },
-          body,
+          params: { path: { id, parentId } },
+          body: body as any,
         });
 
         if (error) {
-          throw new Error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Request failed');
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
         }
 
         output.result(data, !!options.json);
