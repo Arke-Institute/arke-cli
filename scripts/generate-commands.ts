@@ -118,25 +118,34 @@ function parseCommandName(
   }
 
   // Fallback: derive from path and method
-  const segments = path.split('/').filter(s => s && !s.startsWith('{'));
+  const allSegments = path.split('/').filter(s => s);
+  const segments = allSegments.filter(s => !s.startsWith('{'));
   const group = segments[0] || 'api';
+  const lastSegmentIsParam = allSegments.length > 0 && allSegments[allSegments.length - 1].startsWith('{');
 
-  // Map HTTP method to action
+  // Map HTTP method to action — distinguish list vs get for GET requests
+  const getAction = lastSegmentIsParam ? 'get' : (segments.length > 1 ? 'list' : 'list');
   const methodActions: Record<string, string> = {
-    get: segments.length > 1 || path.includes('{') ? 'get' : 'list',
+    get: getAction,
     post: 'create',
     put: 'update',
     patch: 'update',
     delete: 'delete',
   };
 
+  const action = methodActions[method] || method;
+
   // Check for nested resources
   if (segments.length > 1) {
-    const nested = segments.slice(1).join('-');
-    return { group, action: `${methodActions[method] || method}-${nested}` };
+    let nested = segments.slice(1).join('-');
+    // Singularize for single-item operations (get, update, delete with path param)
+    if (lastSegmentIsParam && nested.endsWith('s') && !nested.endsWith('ss')) {
+      nested = nested.slice(0, -1);
+    }
+    return { group, action: `${action}-${nested}` };
   }
 
-  return { group, action: methodActions[method] || method };
+  return { group, action };
 }
 
 /**
@@ -485,7 +494,7 @@ function generateIndexCode(groups: Map<string, GeneratedCommand[]>): string {
 
 // Helpers
 function capitalize(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1);
+  return str.split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('');
 }
 
 function escapeString(str: string): string {

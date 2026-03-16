@@ -7,8 +7,6 @@ import Conf from 'conf';
 interface ConfigSchema {
   homeUrl: string;
   apiUrl: string;
-  supabaseUrl: string;
-  supabaseAnonKey: string;
 }
 
 const store = new Conf<ConfigSchema>({
@@ -17,8 +15,6 @@ const store = new Conf<ConfigSchema>({
   defaults: {
     homeUrl: 'https://home.arke.institute',
     apiUrl: 'https://arke-v1.arke.institute',
-    supabaseUrl: 'https://adenrseebkdtpipwhdgj.supabase.co',
-    supabaseAnonKey: 'sb_publishable_ZnRPc0dR11SCGd4e2NvdvQ_6eGPd_yI',
   },
 });
 

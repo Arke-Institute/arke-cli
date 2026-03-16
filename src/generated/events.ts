@@ -13,7 +13,9 @@ export function registerEventsCommands(program: Command): void {
   group
     .command('list')
     .description('List entity change events')
-    .option('--cursor <integer>', 'Return events older than this id (from previous response cursor)')
+    .option('--since <integer>', 'Return events with id > since, ascending order (oldest first). Use for forward polling from a known position.')
+    .option('--until <integer>', 'Return events with id < until, descending order (newest first). Use for browsing history backward.')
+    .option('--cursor <integer>', 'Deprecated: alias for until. Return events older than this id (from previous response cursor)')
     .option('--limit <integer>', 'Maximum number of events to return (default: 100, max: 1000)')
     .option('--network <string>', 'Network to query (default: main) (main|test)')
     .option('--json', 'Output as JSON')
@@ -22,6 +24,8 @@ export function registerEventsCommands(program: Command): void {
         const client = await getClient();
 
         const query: Record<string, string | undefined> = {};
+        if (options['since']) query['since'] = String(options['since']);
+        if (options['until']) query['until'] = String(options['until']);
         if (options['cursor']) query['cursor'] = String(options['cursor']);
         if (options['limit']) query['limit'] = String(options['limit']);
         if (options['network']) query['network'] = String(options['network']);

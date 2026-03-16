@@ -1,24 +1,19 @@
 /**
- * Gateway API calls (for auth)
+ * API calls for agent registration (no auth required)
  */
 
 import { config } from './config.js';
 
-interface InitAuthResponse {
-  session_id: string;
-  auth_url: string;
+interface ChallengeResponse {
+  nonce: string;
+  difficulty: number;
   expires_at: string;
 }
 
-interface PollAuthResponse {
-  status: 'pending' | 'completed' | 'expired';
-  access_token?: string;
-  refresh_token?: string;
-  expires_at?: string;
-  user?: {
-    id: string;
-    email: string;
-  };
+interface RegisterAgentResponse {
+  entity_id: string;
+  api_key: string;
+  public_key: string;
 }
 
 export class APIError extends Error {
@@ -55,17 +50,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  async initCLIAuth(): Promise<InitAuthResponse> {
-    return request<InitAuthResponse>('/cli/auth/init', {
+  async requestChallenge(publicKey: string): Promise<ChallengeResponse> {
+    return request<ChallengeResponse>('/auth/register/challenge', {
       method: 'POST',
-      body: JSON.stringify({
-        client_name: 'arke-cli',
-        client_version: '0.1.0',
-      }),
+      body: JSON.stringify({ public_key: publicKey }),
     });
   },
 
-  async pollCLIAuth(sessionId: string): Promise<PollAuthResponse> {
-    return request<PollAuthResponse>(`/cli/auth/poll/${sessionId}`);
+  async registerAgent(payload: {
+    public_key: string;
+    nonce: string;
+    solution: number;
+    signature: string;
+  }): Promise<RegisterAgentResponse> {
+    return request<RegisterAgentResponse>('/auth/register/agent', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };

@@ -19,7 +19,8 @@ export function registerCollectionsCommands(program: Command): void {
     .option('--label <string>', 'Collection display name (required)')
     .option('--description <string>', 'Collection description')
     .option('--display_image_url <string>', 'URL for collection display image')
-    .option('--roles <object>', 'Custom role definitions (defaults to owner/editor/viewer/public)')
+    .option('--use_roles_default <boolean>', 'Whether to merge with default roles (true) or use only provided roles (false). Public role with *:view is always ensured.')
+    .option('--roles <object>', 'Role definitions. When use_roles_default is true (default), these merge with defaults. When false, these replace defaults entirely.')
     .option('--properties <object>', 'Additional properties to store')
     .option('--relationships <array>', 'Initial relationships')
     .option('--json', 'Output as JSON')
@@ -45,6 +46,7 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['label']) body['label'] = String(options['label']);
         if (options['description']) body['description'] = String(options['description']);
         if (options['display_image_url']) body['display_image_url'] = String(options['display_image_url']);
+        if (options['use_roles_default'] !== undefined) body['use_roles_default'] = options['use_roles_default'] === 'true' || options['use_roles_default'] === true;
         if (options['roles']) {
           try { body['roles'] = JSON.parse(String(options['roles'])); } catch { /* ignore */ }
         }
@@ -57,6 +59,37 @@ export function registerCollectionsCommands(program: Command): void {
 
         const { data, error } = await client.api.POST('/collections' as const, {
           body: body as any,
+        });
+
+        if (error) {
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+
+        output.result(data, !!options.json);
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  group
+    .command('list-catalog')
+    .description('List all collections for catalog/sitemap')
+    .option('--limit <number>', '')
+    .option('--offset <number>', '')
+    .option('--json', 'Output as JSON')
+    .action(async (options: Record<string, string | boolean | undefined>) => {
+      try {
+        const client = await getClient();
+
+        const query: Record<string, string | undefined> = {};
+        if (options['limit']) query['limit'] = String(options['limit']);
+        if (options['offset']) query['offset'] = String(options['offset']);
+
+        const { data, error } = await client.api.GET('/collections/catalog' as const, {
+          params: { query: query as any },
         });
 
         if (error) {
@@ -101,11 +134,12 @@ export function registerCollectionsCommands(program: Command): void {
   group
     .command('update <id>')
     .description('Update collection properties')
+    .option('--validate_relationships <string>', 'Validate that relationship targets exist. Defaults to true for single entity operations, false for batch. When true, requests with >500 unique relationship targets are rejected. (true|false)')
     .option('--data <json>', 'Request body as JSON')
     .option('--expect_tip <string>', 'Current tip CID for CAS validation. Request fails with 409 if this does not match. (required)')
     .option('--note <string>', 'Optional note describing this change')
     .option('--properties <object>', 'Properties to add or update (deep merged)')
-    .option('--properties_remove <string>', 'Properties to remove')
+    .option('--properties_remove <string>', 'Properties to remove. Use string[] for top-level keys (e.g., ["old_field"]), or nested objects for deep removal (e.g., { config: { options: ["debug"] } }). Dot notation like "config.options.debug" is NOT supported.')
     .option('--relationships_add <array>', 'Relationships to add or update (upsert semantics)')
     .option('--relationships_remove <array>', 'Relationships to remove')
     .option('--label <string>', 'Updated collection display name')
@@ -116,6 +150,9 @@ export function registerCollectionsCommands(program: Command): void {
       try {
         await requireAuth();
         const client = await getClient();
+
+        const query: Record<string, string | undefined> = {};
+        if (options['validate_relationships']) query['validate_relationships'] = String(options['validate_relationships']);
 
         let body: Record<string, unknown> = {};
 
@@ -146,7 +183,7 @@ export function registerCollectionsCommands(program: Command): void {
         if (options['display_image_url']) body['display_image_url'] = String(options['display_image_url']);
 
         const { data, error } = await client.api.PUT('/collections/{id}' as const, {
-          params: { path: { id } },
+          params: { path: { id }, query: query as any },
           body: body as any,
         });
 
@@ -211,7 +248,7 @@ export function registerCollectionsCommands(program: Command): void {
     });
 
   group
-    .command('update-roles <id> <role>')
+    .command('update-role <id> <role>')
     .description('Update role actions')
     .option('--data <json>', 'Request body as JSON')
     .option('--actions <array>', 'Updated actions for this role (required)')
@@ -256,7 +293,7 @@ export function registerCollectionsCommands(program: Command): void {
     });
 
   group
-    .command('delete-roles <id> <role>')
+    .command('delete-role <id> <role>')
     .description('Delete a role')
     .option('--json', 'Output as JSON')
     .action(async (id, role, options: Record<string, string | boolean | undefined>) => {
@@ -283,7 +320,7 @@ export function registerCollectionsCommands(program: Command): void {
     });
 
   group
-    .command('get-members <id>')
+    .command('list-members <id>')
     .description('List collection members')
     .option('--include_expired <string>', ' (true|false)')
     .option('--json', 'Output as JSON')
@@ -359,7 +396,7 @@ export function registerCollectionsCommands(program: Command): void {
     });
 
   group
-    .command('delete-members <id> <userId>')
+    .command('delete-member <id> <userId>')
     .description('Remove user from role')
     .option('--role <string>', 'Role to remove user from')
     .option('--json', 'Output as JSON')
@@ -434,11 +471,13 @@ export function registerCollectionsCommands(program: Command): void {
     });
 
   group
-    .command('get-entities <id>')
-    .description('List entities in a collection')
+    .command('list-entities <id>')
+    .description('List entities in a collection (paginated)')
     .option('--type <string>', '')
+    .option('--filter <string>', '')
     .option('--limit <integer>', '')
     .option('--offset <integer>', '')
+    .option('--expand <string>', ' (preview|full)')
     .option('--json', 'Output as JSON')
     .action(async (id, options: Record<string, string | boolean | undefined>) => {
       try {
@@ -446,10 +485,80 @@ export function registerCollectionsCommands(program: Command): void {
 
         const query: Record<string, string | undefined> = {};
         if (options['type']) query['type'] = String(options['type']);
+        if (options['filter']) query['filter'] = String(options['filter']);
         if (options['limit']) query['limit'] = String(options['limit']);
         if (options['offset']) query['offset'] = String(options['offset']);
+        if (options['expand']) query['expand'] = String(options['expand']);
 
         const { data, error } = await client.api.GET('/collections/{id}/entities' as const, {
+          params: { path: { id }, query: query as any },
+        });
+
+        if (error) {
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+
+        output.result(data, !!options.json);
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  group
+    .command('list-entities-lookup <id>')
+    .description('Lookup entities by exact label or type')
+    .option('--label <string>', '')
+    .option('--type <string>', '')
+    .option('--limit <integer>', '')
+    .option('--json', 'Output as JSON')
+    .action(async (id, options: Record<string, string | boolean | undefined>) => {
+      try {
+        const client = await getClient();
+
+        const query: Record<string, string | undefined> = {};
+        if (options['label']) query['label'] = String(options['label']);
+        if (options['type']) query['type'] = String(options['type']);
+        if (options['limit']) query['limit'] = String(options['limit']);
+
+        const { data, error } = await client.api.GET('/collections/{id}/entities/lookup' as const, {
+          params: { path: { id }, query: query as any },
+        });
+
+        if (error) {
+          const errObj = error as { error?: unknown; message?: string };
+          const errMsg = errObj.error ?? errObj.message ?? error;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+
+        output.result(data, !!options.json);
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  group
+    .command('list-entities-search <id>')
+    .description('Search within a collection (semantic or keyword)')
+    .option('--q <string>', '')
+    .option('--similar_to <string>', '')
+    .option('--type <string>', '')
+    .option('--limit <integer>', '')
+    .option('--json', 'Output as JSON')
+    .action(async (id, options: Record<string, string | boolean | undefined>) => {
+      try {
+        const client = await getClient();
+
+        const query: Record<string, string | undefined> = {};
+        if (options['q']) query['q'] = String(options['q']);
+        if (options['similar_to']) query['similar_to'] = String(options['similar_to']);
+        if (options['type']) query['type'] = String(options['type']);
+        if (options['limit']) query['limit'] = String(options['limit']);
+
+        const { data, error } = await client.api.GET('/collections/{id}/entities/search' as const, {
           params: { path: { id }, query: query as any },
         });
 

@@ -1,21 +1,19 @@
 /**
- * Authentication Commands (Handwritten)
+ * Authentication Commands
  *
- * These commands handle the OAuth device flow which requires
- * custom UX (browser opening, polling, etc.)
+ * - register: PoW agent registration (generates keypair, solves challenge, gets API key)
+ * - set-api-key: Manual API key entry
+ * - status/whoami: Show auth info
+ * - logout: Clear credentials
  */
 
 import { Command } from 'commander';
 import chalk from 'chalk';
 import ora from 'ora';
-import open from 'open';
 import { api } from '../../lib/api.js';
 import { credentials } from '../../lib/credentials.js';
 import { output } from '../../lib/output.js';
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { generateKeypair, signNonce, solveChallenge } from '../../lib/pow.js';
 
 export function registerAuthCommands(program: Command): void {
   const auth = program
@@ -23,95 +21,66 @@ export function registerAuthCommands(program: Command): void {
     .description('Authentication commands');
 
   auth
-    .command('login')
-    .description('Authenticate with Arke')
-    .option('--no-browser', 'Do not open browser automatically')
-    .action(async (options: { browser: boolean }) => {
-      // Check if already logged in
+    .command('register')
+    .description('Register a new agent on the Arke network')
+    .action(async () => {
       const existing = await credentials.get();
       if (existing) {
         const confirmed = await output.confirm(
-          'You are already logged in. Log in again?'
+          'You already have stored credentials. Register a new agent?'
         );
-        if (!confirmed) {
-          return;
-        }
+        if (!confirmed) return;
       }
 
-      const spinner = ora('Initializing authentication...').start();
-
       try {
-        // 1. Initialize auth session
-        const { session_id, auth_url } = await api.initCLIAuth();
-        spinner.stop();
+        // 1. Generate Ed25519 keypair
+        const keySpinner = ora('Generating Ed25519 keypair...').start();
+        const keypair = await generateKeypair();
+        keySpinner.succeed('Keypair generated');
 
-        // 2. Open browser or display URL
-        console.log();
-        if (options.browser) {
-          console.log(chalk.cyan('Opening browser for authentication...'));
-          console.log();
-          console.log(chalk.dim("If the browser doesn't open, visit:"));
-          console.log(chalk.underline(auth_url));
-          await open(auth_url);
-        } else {
-          console.log(chalk.cyan('Open this URL in your browser to log in:'));
-          console.log();
-          console.log(chalk.underline(auth_url));
-        }
-        console.log();
+        // 2. Request challenge
+        const challengeSpinner = ora('Requesting challenge...').start();
+        const challenge = await api.requestChallenge(keypair.publicKey);
+        challengeSpinner.succeed(`Challenge received (difficulty: ${challenge.difficulty})`);
 
-        // 3. Poll for completion
-        const pollSpinner = ora('Waiting for authentication...').start();
-        const pollInterval = 2000; // 2 seconds
-        const maxAttempts = 150; // 5 minutes max
-
-        let attempts = 0;
-        while (attempts < maxAttempts) {
-          const result = await api.pollCLIAuth(session_id);
-
-          if (result.status === 'completed') {
-            pollSpinner.stop();
-
-            // 4. Store credentials
-            if (result.access_token && result.user) {
-              await credentials.saveJWT({
-                access_token: result.access_token,
-                refresh_token: result.refresh_token || '',
-                expires_at: result.expires_at,
-                user: result.user,
-              });
-            }
-
-            console.log();
-            output.success('Successfully logged in!');
-            console.log(chalk.dim(`  Logged in as ${result.user?.email}`));
-            return;
-          }
-
-          if (result.status === 'expired') {
-            pollSpinner.stop();
-            console.log();
-            output.error('Authentication timed out.');
-            console.log(chalk.dim('  Please run `arke auth login` to try again.'));
-            process.exit(1);
-          }
-
-          // Still pending, wait and try again
-          await sleep(pollInterval);
-          attempts++;
-        }
-
-        // Exceeded max attempts
-        pollSpinner.stop();
-        console.log();
-        output.error('Authentication timed out.');
-        process.exit(1);
-      } catch (error) {
-        spinner.stop();
-        console.log();
-        output.error(
-          `Authentication failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+        // 3. Solve proof-of-work
+        const powSpinner = ora('Solving proof-of-work...').start();
+        const solution = await solveChallenge(
+          challenge.nonce,
+          keypair.publicKey,
+          challenge.difficulty
         );
+        powSpinner.succeed('Proof-of-work solved');
+
+        // 4. Sign nonce
+        const signature = await signNonce(challenge.nonce, keypair.privateKey);
+
+        // 5. Register agent
+        const registerSpinner = ora('Registering agent...').start();
+        const result = await api.registerAgent({
+          public_key: keypair.publicKey,
+          nonce: challenge.nonce,
+          solution,
+          signature,
+        });
+        registerSpinner.succeed('Agent registered');
+
+        // 6. Store credentials
+        await credentials.saveApiKey(result.api_key, {
+          identity_key: keypair.privateKey,
+          entity_id: result.entity_id,
+        });
+
+        console.log();
+        output.success('Registration complete!');
+        output.field('Entity ID', result.entity_id);
+        output.field('API Key', result.api_key.slice(0, 12) + '...');
+        console.log();
+        output.dim('Your API key and identity key have been stored securely.');
+        output.dim(`Credentials: ${credentials.path()}`);
+      } catch (err) {
+        console.log();
+        output.error(err instanceof Error ? err.message : 'Registration failed');
         process.exit(1);
       }
     });
@@ -122,12 +91,12 @@ export function registerAuthCommands(program: Command): void {
     .action(async () => {
       const existing = await credentials.get();
       if (!existing) {
-        output.info('Not logged in.');
+        output.info('No stored credentials.');
         return;
       }
 
       await credentials.clear();
-      output.success('Logged out successfully.');
+      output.success('Credentials cleared.');
     });
 
   auth
@@ -157,67 +126,16 @@ export function registerAuthCommands(program: Command): void {
         output.field('Source', 'ARKE_API_KEY');
         output.field('Key', authSource.details || 'set');
       } else if (authSource.source === 'api_key') {
-        const creds = await credentials.getApiKey();
+        const creds = await credentials.get();
         output.success('Authenticated via API key');
         output.field('Key', creds?.key_prefix + '...');
-        output.dim(`Credentials: ${credentials.path()}`);
-      } else if (authSource.source === 'jwt') {
-        const creds = await credentials.getJWT();
-        if (creds) {
-          output.success('Authenticated via login');
-          output.field('Email', creds.user.email);
-          output.field('User ID', creds.user.id);
-          if (creds.expires_at) {
-            const expiresAt = new Date(creds.expires_at);
-            const now = new Date();
-            const minutesLeft = Math.round((expiresAt.getTime() - now.getTime()) / 60000);
-            output.field('Token expires', minutesLeft > 0 ? `in ${minutesLeft} minutes` : 'expired');
-          }
-          output.dim(`Credentials: ${credentials.path()}`);
+        if (creds?.entity_id) {
+          output.field('Entity ID', creds.entity_id);
         }
+        output.dim(`Credentials: ${credentials.path()}`);
       } else {
         output.warn('Not authenticated');
-        output.info('Run `arke auth login` or `arke auth set-api-key <key>` to authenticate');
-      }
-    });
-
-  auth
-    .command('register')
-    .description('Register user with the Arke API')
-    .action(async () => {
-      const token = await credentials.getAccessToken();
-      if (!token) {
-        output.error('Not logged in. Run `arke auth login` first.');
-        process.exit(1);
-      }
-
-      const spinner = ora('Registering user...').start();
-      try {
-        const { ArkeClient } = await import('@arke-institute/sdk');
-        const client = new ArkeClient({
-          baseUrl: 'https://arke-v1.arke.institute',
-          authToken: token,
-        });
-
-        const { data, error } = await client.api.POST('/auth/register');
-
-        spinner.stop();
-
-        if (error) {
-          output.error(typeof error === 'object' && 'error' in error ? String(error.error) : 'Registration failed');
-          process.exit(1);
-        }
-
-        if (data?.created) {
-          output.success('User registered successfully!');
-        } else {
-          output.info('User already registered.');
-        }
-        output.field('User ID', data?.user?.id);
-      } catch (err) {
-        spinner.stop();
-        output.error(err instanceof Error ? err.message : 'Registration failed');
-        process.exit(1);
+        output.info('Run `arke auth register` or `arke auth set-api-key <key>` to authenticate');
       }
     });
 }

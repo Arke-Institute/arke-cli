@@ -68,7 +68,7 @@ export function registerVersionsCommands(program: Command): void {
     });
 
   group
-    .command('get-attestation <id> <ver>')
+    .command('list-attestation <id> <ver>')
     .description('Get version attestation')
     .option('--json', 'Output as JSON')
     .action(async (id, ver, options: Record<string, string | boolean | undefined>) => {

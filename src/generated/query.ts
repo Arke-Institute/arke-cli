@@ -18,9 +18,12 @@ export function registerQueryCommands(program: Command): void {
     .option('--k <integer>', 'Maximum number of results to return')
     .option('--k_explore <integer>', 'Beam width for exploration (default: k * 3)')
     .option('--collection <string>', 'Scope query to collection PI')
+    .option('--expand <string>', 'Control entity expansion in results and path steps. - **omitted/preview** (default): Attach lightweight preview data (label, timestamps, truncated description/text) - **full**: Attach complete entity manifest (all properties, relationships, version info) - **none**: No expansion - return only Pinecone metadata (fastest, smallest payload)')
+    .option('--filter <object>', 'Filter by indexed metadata properties during semantic search.  Only underscore-prefixed properties (`_year`, `_class`, etc.) are indexed as filterable metadata.  **Operators:** `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$and`, `$or`  **Example - Find letters from the 1800s:** ```json { "_year": { "$gte": 1800, "$lte": 1899 } } ```')
     .option('--json', 'Output as JSON')
     .action(async (options: Record<string, string | boolean | undefined>) => {
       try {
+        await requireAuth();
         const client = await getClient();
 
         let body: Record<string, unknown> = {};
@@ -39,6 +42,10 @@ export function registerQueryCommands(program: Command): void {
         if (options['k']) body['k'] = Number(options['k']);
         if (options['k_explore']) body['k_explore'] = Number(options['k_explore']);
         if (options['collection']) body['collection'] = String(options['collection']);
+        if (options['expand']) body['expand'] = String(options['expand']);
+        if (options['filter']) {
+          try { body['filter'] = JSON.parse(String(options['filter'])); } catch { /* ignore */ }
+        }
 
         const { data, error } = await client.api.POST('/query' as const, {
           body: body as any,
